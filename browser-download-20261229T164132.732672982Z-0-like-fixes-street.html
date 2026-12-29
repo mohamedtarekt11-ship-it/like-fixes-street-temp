@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>كل لايك بيصلح حفرة</title>
+<meta name="claude:search" content="A 60-second vertical cartoon animation in Egyptian Arabic imagining that every like repairs a pothole, growing from one street to the whole planet. Play, pause, restart, or record it and download the video.">
+<style>
+body{margin:0;background:#14122b;color:#fff;font-family:system-ui,"Segoe UI",Tahoma,sans-serif;text-align:center;padding:10px}
+canvas{display:block;margin:0 auto;width:min(96vw,calc((100vh - 130px)*9/16),540px);min-width:240px;aspect-ratio:9/16;border-radius:14px;background:#000}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+button,a.dl{font:700 15px system-ui,Tahoma,sans-serif;border:0;border-radius:99px;padding:10px 16px;background:#ffd23f;color:#1b1836;cursor:pointer;text-decoration:none}
+#rec{background:#ff4d6d;color:#fff}a.dl{background:#3ddc97}button:disabled{opacity:.45}
+[hidden]{display:none!important}#msg{font-size:13px;margin-top:8px;min-height:1.4em;opacity:.85}
+</style>
+</head>
+<body>
+<canvas id="c" width="540" height="960" aria-label="أنيميشن: كل لايك بيصلح حفرة"></canvas>
+<div class="row">
+<button id="pp">⏸️ إيقاف</button>
+<button id="rs">🔁 من الأول</button>
+<button id="rec">Record &amp; Download Video (60s)</button>
+<a class="dl" id="dl" href="#" hidden>⬇️ نزّل الفيديو</a>
+<button id="up" hidden>Upload recorded video &amp; get link</button>
+</div>
+<div id="msg" role="status"></div>
+<div id="link" dir="ltr" style="word-break:break-all;margin-top:6px"></div>
+<script>
+const W=540,H=960,DUR=60,cv=document.getElementById('c'),g=cv.getContext('2d');
+const F='system-ui,"Segoe UI",Tahoma,sans-serif',TAU=Math.PI*2;
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),seg=(t,a,b)=>clamp((t-a)/(b-a));
+const ease=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2,back=x=>1+2.7*Math.pow(x-1,3)+1.7*Math.pow(x-1,2);
+const lerp=(a,b,x)=>a+(b-a)*x,rnd=n=>{const s=Math.sin(n*127.1+311.7)*43758.5453;return s-Math.floor(s)};
+
+function box(x,y,w,h,r,fill,stroke,lw=3){g.beginPath();g.roundRect(x,y,w,h,r);if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=lw;g.stroke()}}
+function circ(x,y,r,fill,stroke,lw=3){g.beginPath();g.arc(x,y,Math.max(0,r),0,TAU);if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=lw;g.stroke()}}
+function oval(x,y,rx,ry,fill){g.beginPath();g.ellipse(x,y,Math.max(0,rx),Math.max(0,ry),0,0,TAU);g.fillStyle=fill;g.fill()}
+function txt(s,x,y,size,color='#fff',outline='#1b1836',maxW=500){g.save();g.direction='rtl';g.textAlign='center';g.textBaseline='middle';g.font=`900 ${size}px ${F}`;g.lineJoin='round';if(outline){g.strokeStyle=outline;g.lineWidth=size*.2;g.strokeText(s,x,y,maxW)}g.fillStyle=color;g.fillText(s,x,y,maxW);g.restore()}
+function emo(s,x,y,size,rot=0){g.save();g.translate(x,y);g.rotate(rot);g.font=`${size}px ${F}`;g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';g.fillText(s,0,0);g.restore()}
+function glow(x,y,r,color,a){if(a<=0||r<=0)return;const gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,`rgba(${color},${a})`);gr.addColorStop(1,`rgba(${color},0)`);g.fillStyle=gr;g.fillRect(x-r,y-r,r*2,r*2)}
+function sparks(x,y,p,n,R){if(p<=0||p>=1)return;for(let i=0;i<n;i++){const a=i/n*TAU+rnd(i),d=R*ease(p)*(.6+rnd(i+9)*.6);g.globalAlpha=1-p;emo(i%2?'✨':'⭐',x+Math.cos(a)*d,y+Math.sin(a)*d*.7,18+rnd(i+3)*18);g.globalAlpha=1}}
+
+function likeBtn(x,y,s){g.save();g.translate(x,y);g.scale(s,s);glow(0,0,110,'80,170,255',.7);circ(0,0,64,'#1877f2','#fff',8);emo('👍',0,3,68);g.restore()}
+
+function crack(rx,ry){g.strokeStyle='#23212c';g.lineWidth=rx*.035;for(let i=0;i<7;i++){const a=i/7*TAU+.4;let x=Math.cos(a)*rx,y=Math.sin(a)*ry;g.beginPath();g.moveTo(x,y);for(let k=1;k<4;k++){x+=Math.cos(a)*rx*.14+(rnd(i*5+k)-.5)*rx*.18;y+=Math.sin(a)*ry*.18+(rnd(i*7+k)-.5)*ry*.25;g.lineTo(x,y)}g.stroke()}}
+function blob(rx,ry,fill,seed){g.beginPath();for(let i=0;i<=16;i++){const a=i%16/16*TAU,k=.82+rnd(seed+i%16)*.3;g[i?'lineTo':'moveTo'](Math.cos(a)*rx*k,Math.sin(a)*ry*k)}g.closePath();g.fillStyle=fill;g.fill()}
+/* hole: fix 0 = broken, 1 = repaired */
+function hole(x,y,rx,fix,t,seed){const ry=rx*.48;g.save();g.translate(x,y);
+ if(fix<1){g.globalAlpha=1-fix;crack(rx,ry);blob(rx*1.08,ry*1.1,'#8a7f76',seed);blob(rx*.9,ry*.9,'#4a3328',seed+2);blob(rx*.62,ry*.55,'#160d0a',seed+4);oval(-rx*.18,ry*.18,rx*.26,ry*.13,'#3f7fae');g.globalAlpha=1}
+ if(fix>0){const s=back(fix);glow(0,0,rx*1.7,'255,214,63',.55*fix*(.8+.2*Math.sin(t*5+seed)));g.globalAlpha=clamp(fix*2);blob(rx*s,ry*s,'#565b70',seed);g.strokeStyle='#ffd23f';g.lineWidth=Math.max(2,rx*.05);g.stroke();g.fillStyle='#fff';g.fillRect(-rx*.09,-ry*.55*s,rx*.18,ry*1.1*s);g.globalAlpha=1}
+ g.restore()}
+
+function hero(x,y,s,t,happy){g.save();g.translate(x,y+Math.sin(t*(happy?9:3))*(happy?7:3));g.scale(s,s);g.lineCap='round';
+ g.strokeStyle='#27324f';g.lineWidth=13;g.beginPath();g.moveTo(-12,-48);g.lineTo(-15,0);g.moveTo(12,-48);g.lineTo(15,0);g.stroke();
+ g.strokeStyle='#ffc61a';g.lineWidth=13;g.beginPath();const up=happy?-135:-55;g.moveTo(-22,-92);g.lineTo(-46,up);g.moveTo(22,-92);g.lineTo(46,up);g.stroke();
+ box(-26,-108,52,66,18,'#ffc61a','#1b1836');circ(0,-73,9,'#c8823c');
+ circ(0,-136,30,'#fff','#1b1836');g.fillStyle='#e63946';g.beginPath();g.arc(0,-147,29,Math.PI,0);g.fill();box(2,-153,40,8,4,'#e63946');
+ g.strokeStyle='#1b1836';g.lineWidth=4;
+ if(happy){for(const d of[-11,11]){g.beginPath();g.arc(d,-133,5,Math.PI,0);g.stroke()}g.beginPath();g.arc(0,-123,10,0,Math.PI);g.stroke()}
+ else{for(const d of[-11,11])circ(d,-135,4,'#1b1836');g.beginPath();g.arc(0,-113,9,Math.PI,0);g.stroke()}
+ g.restore()}
+
+function sky(top,bot){const gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,top);gr.addColorStop(1,bot);g.fillStyle=gr;g.fillRect(0,0,W,H)}
+function street(t){sky('#4cc9f0','#ffe9b0');emo('☀️',80,215,60,t*.3);
+ for(let i=0;i<4;i++)emo('☁️',((i*170+t*12)%660)-60,230+rnd(i)*80,56);
+ const cols=['#f4a261','#e76f51','#2a9d8f','#b388eb','#ffafcc'];
+ for(let i=0;i<5;i++){const x=i*112-10,h=150+rnd(i+2)*110;box(x,470-h,104,h,8,cols[i],'#1b1836');for(let r=0;r<Math.floor(h/48)-1;r++)for(let c=0;c<2;c++)box(x+16+c*44,488-h+r*46,28,28,5,'#fff3b0','#1b1836',2)}
+ g.fillStyle='#d9c7a3';g.fillRect(0,470,W,50);g.fillStyle='#6b7086';g.fillRect(0,520,W,H-520);
+ g.fillStyle='#fff';for(let y=540;y<H;y+=110)g.fillRect(264,y,12,56);emo('🌴',40,455,90);emo('🚦',505,450,70)}
+
+function intro(t){const fix=ease(seg(t,2.5,3.6));
+ g.save();if(t<2){const z=1.06-.06*ease(seg(t,0,.5));g.translate(270,700);g.scale(z,z);g.translate(-270,-700)}
+ street(t);hole(270,700,235,fix,t,3);
+ if(t<2.5){emo('⚠️',95,590,58,Math.sin(t*8)*.15);emo('🚧',455,605,66)}
+ hero(92,590,.95,t,t>3);
+ if(t<2){const p=1+.13*Math.abs(Math.sin(t*5.5));likeBtn(405,420,p);emo('👇',405,318+Math.sin(t*11)*10,54)}
+ else if(t<2.6){const p=ease(seg(t,2,2.55));likeBtn(lerp(405,270,p),lerp(420,700,p)-Math.sin(p*Math.PI)*120,1-.35*p)}
+ sparks(270,700,seg(t,2.55,3.9),18,260);
+ if(t>2.8){const s=back(seg(t,2.8,3.3));g.save();g.translate(285,385);g.scale(s,s);txt('اتصلّحت! 🎉',0,0,56,'#ffd23f');g.restore()}
+ g.restore()}
+
+const HOLES=[[140,600,82],[400,640,78],[270,745,100],[105,800,70],[440,790,72],[275,580,58]];
+function rain(t){street(t);
+ HOLES.forEach((h,i)=>{const at=5+i*1.45;hole(h[0],h[1],h[2],ease(seg(t,at,at+.8)),t,i*11+1);
+  const p=seg(t,at-.8,at);if(p>0&&p<1)likeBtn(h[0],lerp(150,h[1],p*p),.62);sparks(h[0],h[1],seg(t,at,at+1.1),9,h[2]*1.3)});
+ const n=Math.floor(lerp(6,42,seg(t,4,13)));
+ for(let i=0;i<n;i++){const sp=170+rnd(i)*200,y=((t-4)*sp+rnd(i+40)*900)%900-60;emo(i%4?'👍':'❤️',rnd(i+7)*W,y,24+rnd(i+2)*22,Math.sin(t*3+i)*.4)}
+ hero(64,505,.8,t,t>6)}
+
+/* top-down city, world units; camera zooms from neighbourhood to city */
+const CELL=150,N=11,MID=CELL*N/2;
+function city(t){g.fillStyle='#2b2d52';g.fillRect(0,0,W,H);
+ const z=t<25?lerp(1.5,1.05,ease(seg(t,15,25))):lerp(1.05,.335,ease(seg(t,25,33)));
+ const front=lerp(0,MID*1.5,seg(t,15.5,33.5));
+ g.save();g.translate(270,520);g.scale(z,z);g.translate(-MID,-MID);
+ g.fillStyle='#646a82';g.fillRect(0,0,CELL*N,CELL*N);
+ const cols=['#ff8fab','#ffbe0b','#8338ec','#3a86ff','#06d6a0','#fb5607'];
+ for(let i=0;i<N;i++)for(let j=0;j<N;j++){const x=i*CELL,y=j*CELL,k=i*13+j;
+  const d=Math.hypot(x+CELL/2-MID,y+CELL/2-MID),lit=seg(front,d,d+90);
+  box(x+28,y+28,CELL-56,CELL-56,14,lit>.5?'#80d46b':'#8d8f86');
+  for(let b=0;b<4;b++){const bx=x+36+(b%2)*42,by=y+36+(b>>1)*42;box(bx,by,36,36,7,cols[(k+b)%6],'#1b1836',3);box(bx+11,by+11,14,14,3,lit>.5?'#fff7ae':'#3b3b55')}
+  if(lit>0)glow(x+CELL/2,y+CELL/2,CELL*.75,'255,214,63',.22*lit)}
+ for(let i=0;i<N;i++)for(let j=0;j<=N;j++){const k=i*31+j*7;for(let v=0;v<2;v++){if(rnd(k+v*500)<.3)continue;
+   let x=i*CELL+CELL/2+(rnd(k+v)-.5)*60,y=j*CELL;if(v)[x,y]=[y,x];
+   const d=Math.hypot(x-MID,y-MID),f=seg(front,d,d+80);hole(x,y,24,f,t,k+v);
+   if(f>0&&f<1)emo('👍',x,y-60*(1-f),34)}}
+ const cars=['🚗','🚕','🚌','🚑'];
+ for(let i=0;i<22;i++){const lane=(1+Math.floor(rnd(i)*(N-1)))*CELL,p=(t*(50+rnd(i+1)*60)+rnd(i+2)*1650)%(CELL*N);
+   if(Math.abs(p-MID)<front+100)emo(cars[i%4],i%2?p:lane,i%2?lane:p,34)}
+ g.strokeStyle='rgba(255,214,63,.8)';g.lineWidth=7/z;g.beginPath();g.arc(MID,MID,front,0,TAU);g.stroke();
+ g.restore();
+ for(let i=0;i<14;i++){const sp=120+rnd(i)*150;g.globalAlpha=.8;emo('👍',rnd(i+70)*W,((t*sp+rnd(i+80)*900)%900),26);g.globalAlpha=1}
+ const lab=t<25?'الحي كله اتظبط 🏘️':'المدينة كلها! 🏙️';const a=t<25?15.4:25.4,s=back(seg(t,a,a+.5));
+ if(s>0){g.save();g.translate(270,265);g.scale(s,s);box(-175,-34,350,68,34,'#ffd23f','#1b1836',5);txt(lab,0,2,32,'#1b1836',null,320);g.restore()}}
+
+/* rough continents as [lon,lat] */
+const LAND=[
+[[-168,66],[-140,70],[-95,72],[-60,60],[-55,48],[-75,38],[-81,25],[-97,26],[-87,15],[-78,8],[-92,15],[-110,23],[-125,40],[-130,55],[-165,55]],
+[[-78,8],[-62,11],[-35,-6],[-40,-22],[-58,-36],[-67,-55],[-75,-50],[-70,-18],[-81,-5]],
+[[-17,15],[-9,32],[10,37],[32,31],[43,12],[51,11],[40,-3],[35,-20],[27,-34],[18,-34],[12,-16],[9,4],[-8,4]],
+[[-10,36],[-9,43],[-2,49],[8,55],[5,62],[25,71],[60,70],[105,77],[180,68],[160,60],[140,52],[130,42],[122,31],[108,20],[105,9],[97,17],[90,22],[80,8],[72,20],[57,25],[48,30],[36,36],[26,40],[15,38],[12,45],[3,43]],
+[[35,31],[43,30],[56,24],[58,21],[43,13]],
+[[114,-22],[130,-12],[142,-11],[153,-27],[146,-39],[132,-32],[115,-34]],
+[[-52,60],[-22,70],[-25,82],[-60,81]]];
+const CITIES=[[31,30],[46,25],[3,36],[0,52],[37,56],[55,25],[-8,33],[29,41],[13,52],[3,6],[37,-1],[28,-26],[77,28],[90,23],[116,40],[139,36],[101,3],[107,-6],[151,-34],[-74,41],[-99,19],[-118,34],[-46,-23],[-58,-35],[-77,-12],[-79,44],[72,19],[121,14],[51,36],[-122,47]];
+const mx=l=>(l+180)/360*W,my=l=>330+(84-l)/144*300;
+function stars(t){for(let i=0;i<90;i++){g.globalAlpha=.35+.65*Math.abs(Math.sin(t*1.5+i));circ(rnd(i)*W,rnd(i+300)*H,rnd(i+600)*2+.6,'#fff')}g.globalAlpha=1}
+function world(t){sky('#0b0c2a','#1d2671');stars(t);
+ const spread=seg(t,36,52);
+ LAND.forEach(p=>{g.beginPath();p.forEach((c,i)=>g[i?'lineTo':'moveTo'](mx(c[0]),my(c[1])));g.closePath();g.fillStyle='#34507f';g.fill();g.strokeStyle='#7fd8ff';g.lineWidth=2;g.stroke();
+  g.fillStyle=`rgba(80,214,120,${ease(seg(t,42,54))*.85})`;g.fill()});
+ const hx=mx(31),hy=my(30);
+ CITIES.forEach((c,i)=>{const x=mx(c[0]),y=my(c[1]),at=36+i/CITIES.length*15,p=seg(t,at,at+1.2);if(t<at&&i)return;
+  if(i){g.strokeStyle=`rgba(255,214,63,${.75-.45*seg(t,at+1,at+3)})`;g.lineWidth=2;const cx=(hx+x)/2,cy=(hy+y)/2-Math.abs(x-hx)*.3-20,q=ease(p);g.beginPath();g.moveTo(hx,hy);
+   for(let k=1;k<=20;k++){const u=q*k/20,v=1-u;g.lineTo(v*v*hx+2*v*u*cx+u*u*x,v*v*hy+2*v*u*cy+u*u*y)}g.stroke()}
+  if(p>=1||!i){glow(x,y,24+6*Math.sin(t*5+i),'255,214,63',.9);circ(x,y,4,'#fff');sparks(x,y,seg(t,at+1.2,at+2.2),6,34)}});
+ const n=Math.floor(Math.pow(10,lerp(3,9,ease(spread*.6+seg(t,35,55)*.4))));
+ box(70,665,400,120,26,'rgba(255,255,255,.1)','#ffd23f',4);txt('👍 عدد اللايكات',270,697,26,'#9ee7ff');txt(n.toLocaleString('en-US'),270,750,56,'#ffd23f');
+ for(let i=0;i<16;i++){const p=((t*.35+rnd(i))%1);g.globalAlpha=(1-p)*spread;emo(i%3?'👍':'❤️',30+rnd(i+50)*480,660-p*420,26);g.globalAlpha=1}}
+
+function globe(t){sky('#050617','#141a4a');stars(t);
+ const p=ease(seg(t,55,58.5)),R=lerp(620,165,p),cx=270,cy=lerp(620,455,p),lon0=25+(t-55)*5,lat0=18*Math.PI/180;
+ glow(cx,cy,R*1.65,'90,230,190',.75);circ(cx,cy,R,'#2196f3');
+ g.save();g.beginPath();g.arc(cx,cy,R,0,TAU);g.clip();
+ const proj=(lon,lat)=>{const l=(lon-lon0)*Math.PI/180,f=lat*Math.PI/180;let x=Math.cos(f)*Math.sin(l),y=Math.cos(lat0)*Math.sin(f)-Math.sin(lat0)*Math.cos(f)*Math.cos(l);
+  if(Math.sin(lat0)*Math.sin(f)+Math.cos(lat0)*Math.cos(f)*Math.cos(l)<0){const m=Math.hypot(x,y)||1;x/=m;y/=m}return[cx+x*R,cy-y*R]};
+ LAND.forEach(poly=>{g.beginPath();poly.forEach((a,i)=>{const b=poly[(i+1)%poly.length];for(let k=0;k<8;k++){const q=proj(lerp(a[0],b[0],k/8),lerp(a[1],b[1],k/8));g[i||k?'lineTo':'moveTo'](q[0],q[1])}});g.closePath();g.fillStyle='#4cd964';g.fill();g.strokeStyle='#eaffd0';g.lineWidth=2;g.stroke()});
+ const sh=g.createRadialGradient(cx-R*.4,cy-R*.4,R*.2,cx,cy,R);sh.addColorStop(0,'rgba(255,255,255,.18)');sh.addColorStop(1,'rgba(0,0,40,.45)');g.fillStyle=sh;g.fillRect(cx-R,cy-R,R*2,R*2);
+ CITIES.forEach((c,i)=>{const l=(c[0]-lon0)*Math.PI/180;if(Math.cos(l)>.2){const q=proj(c[0],c[1]);glow(q[0],q[1],R*.09,'255,220,80',.7+.3*Math.sin(t*6+i))}});
+ g.restore();circ(cx,cy,R,null,'#bff7ff',4);
+ for(let i=0;i<9;i++){const a=i/9*TAU+t*.6;g.globalAlpha=seg(t,56,57);emo(i%3?'✨':'👍',cx+Math.cos(a)*(R+52),cy+Math.sin(a)*(R+52),30)}g.globalAlpha=1;
+ const a=back(seg(t,56.6,57.3));if(a>0){g.save();g.translate(270,715);g.scale(a,a);txt('كل لايك بيفرق 💛',0,0,54,'#ffd23f');g.restore()}
+ g.globalAlpha=seg(t,57.5,58.3);box(150,768,240,58,29,'#c8823c','#fff',4);txt('🍪 بسكوت مقرمش',270,798,28,'#fff','#5a3413',220);g.globalAlpha=1}
+
+const CAPS=['بص الحفرة دي… دوس لايك! 👇','أول لايك… والحفرة اتقفلت! 🤯','اللايكات بتمطر على الشارع 🌧️','حفرة ورا حفرة بتختفي','والأسفلت بقى بينوّر ✨','العربيات أخيرًا هترتاح 🚗','استنى… ده لسه البداية!','الحي كله بدأ يتصلّح 🏘️','الجيران كلهم بيدوسوا لايك','ولا مطب واحد فاضل!','الموضوع وصل للمدينة كلها 🏙️','من أول شارع لآخر شارع','مصر كلها بتقول: أيوه كده! 🇪🇬','ودلوقتي… العالم كله 🌍','بلد ورا بلد بتنوّر','اللايكات بقت بالملايين! 🚀','مفيش حفرة في أي حتة','والكوكب بقى زي الفل 💚','كل ده بدأ من لايك واحد ☝️','دوس لايك… وصلّح حفرتك 👍'];
+/* caption i covers seconds 3i..3i+3; first two follow the 0-2 / 2-4 beats */
+const capStart=[0,2,...Array.from({length:18},(_,i)=>i<13?4+i*3:43+(i-13)*3)];
+function captions(t){let i=CAPS.length-1;while(i&&t<capStart[i])i--;
+ const s=back(seg(t,capStart[i],capStart[i]+.3));box(18,850,504,86,24,'rgba(20,18,43,.9)','#ffd23f',4);
+ g.save();g.translate(270,894);g.scale(i?lerp(.85,1,s):1,i?lerp(.85,1,s):1);txt(CAPS[i],0,0,31,'#fff',null,475);g.restore()}
+
+function hud(t){if(t>=55)return;box(18,24,504,128,28,'rgba(20,18,43,.88)','#fff',4);
+ txt('ماذا لو كل لايك',270,64,38,'#ffd23f',null,470);txt('بيصلح حفرة في شارعك؟ 🕳️',270,116,34,'#fff',null,470);
+ if(t>=4&&t<35){const n=Math.floor(Math.pow(10,lerp(.3,5.5,seg(t,4,35))));box(175,163,190,46,23,'#1877f2','#fff',3);txt('👍 '+n.toLocaleString('en-US'),270,187,26,'#fff',null,170)}}
+
+function render(t){g.clearRect(0,0,W,H);
+ (t<4?intro:t<15?rain:t<35?city:t<55?world:globe)(t);
+ for(const b of[4,15,35,55]){const a=1-Math.abs(t-b)/.3;if(a>0){g.fillStyle=`rgba(255,255,255,${a})`;g.fillRect(0,0,W,H)}}
+ hud(t);captions(t)}
+
+/* ---- playback + recording ---- */
+const $=id=>document.getElementById(id),pp=$('pp'),rs=$('rs'),recB=$('rec'),dl=$('dl'),msg=$('msg');
+let t=0,playing=true,last=null,rec=null,url=null,blob_=null,name='';
+function label(){pp.textContent=playing?'⏸️ إيقاف':'▶️ تشغيل'}
+function frame(now){if(playing&&last!==null)t=Math.min(DUR,t+Math.min(.1,(now-last)/1000));last=now;render(Math.min(t,DUR-.001));
+ if(rec){msg.textContent=`🔴 بيسجّل… ${Math.floor(t)} / 60 ثانية — سيب الصفحة مفتوحة قدامك`;if(t>=DUR&&rec.state==='recording'){const r=rec;setTimeout(()=>{if(r.state!=='inactive')r.stop()},200)}}
+ else if(t>=DUR&&playing){playing=false;label()}
+ requestAnimationFrame(frame)}
+function stopUI(){rec=null;recB.disabled=pp.disabled=false}
+function cancel(){if(!rec)return;rec.onstop=null;if(rec.state!=='inactive')rec.stop();stopUI();msg.textContent='التسجيل اتلغى'}
+pp.onclick=()=>{if(!playing&&t>=DUR)t=0;playing=!playing;label()};
+rs.onclick=()=>{cancel();t=0;last=null;playing=true;label()};
+recB.onclick=()=>{
+ if(!window.MediaRecorder||!cv.captureStream){msg.textContent='المتصفح ده مش بيدعم التسجيل — افتحها في Chrome على الكمبيوتر';return}
+ const type=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm','video/mp4'].find(m=>MediaRecorder.isTypeSupported(m));
+ if(!type){msg.textContent='المتصفح ده مش بيدعم تسجيل الفيديو';return}
+ t=0;last=null;playing=true;label();render(0);
+ const stream=cv.captureStream(30),chunks=[];
+ rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:6e6});
+ rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+ rec.onstop=()=>{stream.getTracks().forEach(x=>x.stop());blob_=new Blob(chunks,{type});name='like-fixes-street.'+(type.includes('mp4')?'mp4':'webm');
+  if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(blob_);dl.href=url;dl.download=name;dl.hidden=false;up.hidden=false;up.disabled=false;stopUI();
+  msg.textContent=`✅ الفيديو جاهز (${(blob_.size/1048576).toFixed(1)} MB) — دوس "نزّل الفيديو"`};
+ dl.hidden=true;up.hidden=true;link.textContent='';recB.disabled=pp.disabled=true;rec.start(1000)};
+document.addEventListener('visibilitychange',()=>{last=null;if(!rec)return;if(document.hidden&&rec.state==='recording')rec.pause();else if(!document.hidden&&rec.state==='paused')rec.resume()});
+let downloads=null;
+if(window.claude?.use)claude.use('downloads').then(d=>downloads=d);
+dl.onclick=e=>{if(!downloads)return;e.preventDefault();downloads.save({filename:name,data:blob_}).then(()=>msg.textContent='✅ اتحفظ',err=>msg.textContent=err.code==='declined'?'الحفظ اتلغى':'الحفظ مش متاح هنا ('+err.code+') — جرّب من Chrome على الكمبيوتر')};
+const up=$('up'),link=$('link');
+async function post(api,field,extra){const f=new FormData();for(const k in extra)f.append(k,extra[k]);f.append(field,blob_,name);
+ const r=await fetch(api,{method:'POST',body:f});if(!r.ok)throw new Error('HTTP '+r.status);return r}
+const HOSTS=[
+ ['tmpfiles.org',async()=>{const j=await(await post('https://tmpfiles.org/api/v1/upload','file')).json();return j.data.url.replace(/^http:/,'https:').replace('tmpfiles.org/','tmpfiles.org/dl/')}],
+ ['catbox.moe',async()=>(await(await post('https://catbox.moe/user/api.php','fileToUpload',{reqtype:'fileupload'})).text()).trim()]];
+up.onclick=async()=>{const sent=blob_,errs=[];up.disabled=true;link.textContent='';
+ for(const[host,send]of HOSTS){msg.textContent=`⏫ بيرفع على ${host}…`;
+  try{const u=await send();if(!u.startsWith('https://'))throw new Error('رد غير متوقع');if(sent!==blob_)return;
+   const a=document.createElement('a');a.href=a.textContent=u;a.target='_blank';a.rel='noopener';a.style.color='#9ee7ff';link.replaceChildren(a);
+   msg.textContent=`✅ اترفع على ${host} — أي حد معاه اللينك يقدر يشوف الفيديو`;up.disabled=false;return}
+  catch(e){errs.push(host+': '+e.message)}}
+ if(sent!==blob_)return;msg.textContent='❌ الرفع فشل — '+errs.join(' | ');up.disabled=false};
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
